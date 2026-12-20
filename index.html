@@ -28,11 +28,19 @@ async function play(){
  active={s,g}
  }catch(e){idx=-1;btn.textContent='重试播放';on=false;ctx.suspend()}
 }
-function toggle(){if(!ctx){ctx=new (window.AudioContext||window.webkitAudioContext)();master=ctx.createGain();master.gain.value=0;master.connect(ctx.destination)}
- on=!on;if(on)ctx.resume();else ctx.suspend();play()}
-btn.onclick=toggle
-function start(i){cur=i;if(!on)toggle();go(i)}
+let paused=false
+function attempt(){
+ if(paused||on)return
+ try{
+ if(!ctx){ctx=new (window.AudioContext||window.webkitAudioContext)();master=ctx.createGain();master.gain.value=0;master.connect(ctx.destination)}
+ ctx.resume().then(()=>{if(!paused&&!on&&ctx.state==='running'){on=true;play()}}).catch(()=>{})
+ }catch{}
+}
+btn.onclick=()=>{if(on){paused=true;on=false;ctx.suspend();label()}else{paused=false;attempt()}}
+function start(i){cur=i;attempt();go(i)}
+for(const event of ['click','touchend','keydown'])document.addEventListener(event,e=>{if(!btn.contains(e.target))attempt()},{capture:true,passive:true})
+document.addEventListener('WeixinJSBridgeReady',attempt)
 if(saved>0&&saved<18){let a=document.createElement('button');a.textContent='继续上次阅读 ›';a.onclick=()=>start(saved);$('#begin').after(a)}
 function update(){let i=chap.reduce((a,s,j)=>s.getBoundingClientRect().top<=innerHeight*.35?j:a,0);cur=Math.max(0,i);menu.value=cur;$('#bar').style.width=100*scrollY/Math.max(1,document.documentElement.scrollHeight-innerHeight)+'%';try{if(cur)localStorage.summerLightReading=cur}catch{}play()}
-addEventListener('scroll',update,{passive:true});update()
+addEventListener('scroll',update,{passive:true});update();attempt()
 </script></html>
